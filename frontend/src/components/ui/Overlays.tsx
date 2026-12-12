@@ -11,10 +11,14 @@ interface OverlayBase {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** Extra class on the overlay, e.g. "overlay--blur" for a frosted backdrop. */
+  overlayClassName?: string;
+  /** Extra class on the dialog panel, e.g. a wider chat window. */
+  dialogClassName?: string;
 }
 
 function DialogShell({
-  open, onClose, title, children, footer, variant, side,
+  open, onClose, title, children, footer, variant, side, overlayClassName, dialogClassName,
 }: OverlayBase & { variant: "modal" | "drawer"; side?: "left" | "right" }) {
   const ref = useDialog(open, onClose);
   const titleId = useId();
@@ -22,7 +26,7 @@ function DialogShell({
 
   return createPortal(
     <div
-      className={cn("overlay", variant === "modal" ? "overlay--modal" : `overlay--drawer-${side}`)}
+      className={cn("overlay", variant === "modal" ? "overlay--modal" : `overlay--drawer-${side}`, overlayClassName)}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -31,7 +35,7 @@ function DialogShell({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={cn("dialog", `dialog--${variant}`)}
+        className={cn("dialog", `dialog--${variant}`, dialogClassName)}
       >
         <div className="dialog__header">
           <h2 className="dialog__title" id={titleId}>{title}</h2>

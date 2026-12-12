@@ -16,8 +16,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  MessageSquareText,
   Palette,
+  ScanLine,
   Search,
   ShieldAlert,
   TrendingUp,
@@ -30,6 +30,7 @@ import {
 import { useAuth } from "../../auth/AuthProvider";
 import { ThemeToggle } from "../../theme/ThemeToggle";
 import { BrandMark } from "../landing/BrandMark";
+import { BottomNav } from "./BottomNav";
 import { Badge, Button, Drawer, LoadingIndicator, RubberNav } from "../ui";
 import { preloadRoute } from "../../lib/routeModules";
 import { roleHome } from "../../lib/home";
@@ -48,6 +49,7 @@ type NavItem = {
 const NAV_BY_ROLE: Record<Role, NavItem[]> = {
   ADMIN: [
     { to: "/admin", label: "Overview", icon: LayoutDashboard, permission: "settings:view_audit" },
+    { to: "/scan", label: "Scan machine QR", short: "Scan", icon: ScanLine, permission: "machines:read" },
     { to: "/admin/assets", label: "Assets & Machines", short: "Assets", icon: Boxes, permission: "settings:view_audit" },
     { to: "/admin/team", label: "Users & Teams", short: "Teams", icon: Users, permission: "settings:view_audit" },
     { to: "/admin/work-orders", label: "Work Orders", short: "Orders", icon: ClipboardList, permission: "settings:view_audit" },
@@ -55,19 +57,17 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { to: "/knowledge", label: "Knowledge Base", short: "Docs", icon: BookOpen, permission: "documents:read" },
     { to: "/admin/system", label: "System Health", short: "System", icon: Server, permission: "settings:view_audit" },
     { to: "/admin/audit", label: "Audit Logs", short: "Audit", icon: ShieldCheck, permission: "settings:view_audit" },
-    { to: "/settings", label: "Settings", icon: Cog, permission: "settings:read" },
   ],
   MAINTENANCE_ENGINEER: [
+    { to: "/scan", label: "Scan machine QR", short: "Scan", icon: ScanLine, permission: "machines:read" },
     { to: "/workspace", label: "My Workspace", short: "My work", icon: Home, permission: "machines:read" },
     { to: "/machines", label: "My Machines", short: "Machines", icon: Cog, permission: "machines:read" },
-    { to: "/diagnostics", label: "Diagnostics", icon: Gauge, permission: "diagnostics:read" },
-    { to: "/assistant", label: "AI Assistant", short: "Assistant", icon: MessageSquareText, permission: "investigations:read" },
-    { to: "/investigations", label: "Investigations", short: "Investigate", icon: Activity, permission: "investigations:read" },
     { to: "/work-orders", label: "Work Orders", short: "Orders", icon: ClipboardList, permission: "machines:read" },
     { to: "/maintenance", label: "Maintenance History", short: "History", icon: Wrench, permission: "machines:read" },
     { to: "/knowledge", label: "Knowledge Explorer", short: "Docs", icon: BookOpen, permission: "documents:read" },
   ],
   ANALYST: [
+    { to: "/scan", label: "Scan machine QR", short: "Scan", icon: ScanLine, permission: "machines:read" },
     { to: "/analytics", label: "Overview", short: "Overview", icon: TrendingUp, permission: "reports:read" },
     { to: "/analytics/fleet", label: "Fleet Explorer", short: "Fleet", icon: Boxes, permission: "reports:read" },
     { to: "/analytics/faults", label: "Faults & Failures", short: "Faults", icon: BarChart3, permission: "reports:read" },
@@ -76,6 +76,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { to: "/reports", label: "Reports & Exports", short: "Reports", icon: FileText, permission: "reports:read" },
   ],
   VIEWER: [
+    { to: "/scan", label: "Scan machine QR", short: "Scan", icon: ScanLine, permission: "machines:read" },
     { to: "/dashboard", label: "Overview", icon: LayoutDashboard, permission: "machines:read" },
     { to: "/machines", label: "Machines", icon: Cog, permission: "machines:read" },
     { to: "/diagnostics", label: "Diagnostics", icon: Gauge, permission: "diagnostics:read" },
@@ -87,6 +88,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
 
 const ACCOUNT_NAV: NavItem[] = [
   { to: "/profile", label: "Profile & sessions", icon: UserRound },
+  { to: "/settings", label: "Settings", icon: Cog, permission: "settings:read" },
   { to: "/organization", label: "Organization access", icon: Building2, permission: "settings:manage_members" },
 ];
 
@@ -402,6 +404,8 @@ export function AppShell() {
       <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="Navigation" side="left">
         <Nav onNavigate={() => setMenuOpen(false)} authenticated={isAuthenticated} label="Mobile" />
       </Drawer>
+
+      <BottomNav />
     </div>
   );
 }
