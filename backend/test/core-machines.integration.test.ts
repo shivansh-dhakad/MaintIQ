@@ -336,4 +336,48 @@ describe("core machine API integration", () => {
       outcome: "success",
     }));
   });
+
+  it("issues a QR identity on registration and resolves it for the signed-in organization", async () => {
+    const { agent, csrf } = await signedInApp();
+    const created = await agent.post("/api/v1/machines").set("x-csrf-token", csrf).send({
+      name: "Industrial Motor 01",
+      externalId: "FER-MOT-001",
+      category: "ELECTRIC_MOTOR",
+      location: "Production Unit A",
+    });
+    expect(created.status).toBe(201);
+    const id = created.body.data.id as string;
+    // The printed identity is never part of a normal machine read.
+    expect(created.body.data.qrToken).toBeUndefined();
+    const list = await agent.get("/api/v1/machines");
+    expect(list.status).toBe(200);
+    expect(list.body.data.items).toContainEqual(expect.objectContaining({ id }));
+    expect(list.body.data.items.every((item: Record<string, unknown>) => !("qrToken" in item))).toBe(true);
+    const detail = await agent.get(`/api/v1/machines/${id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.qrToken).toBeUndefined();
+
+    const identity = await agent.get(`/api/v1/machines/${id}/qr`);
+    expect(identity.status).toBe(200);
+    expect(identity.body.data.qrToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(identity.body.data.qrUrl).toContain(`/scan?t=${identity.body.data.qrToken}`);
+
+    const resolved = await agent.get(`/api/v1/machines/qr/resolve?token=${identity.body.data.qrToken}`);
+    expect(resolved.status).toBe(200);
+    expect(resolved.body.data).toMatchObject({
+      machineId: id,
+      name: "Industrial Motor 01",
+      machineIdentifier: "FER-MOT-001",
+    });
+
+    expect((await agent.get(`/api/v1/machines/qr/resolve?token=${"b".repeat(64)}`)).status).toBe(404);
+    expect((await agent.get("/api/v1/machines/qr/resolve?token=not-a-token")).status).toBe(400);
+
+    const png = await agent.get(`/api/v1/machines/${id}/qr.png`);
+    expect(png.status).toBe(200);
+    expect(png.headers["content-type"]).toContain("image/png");
+    const pdf = await agent.get(`/api/v1/machines/${id}/qr/label.pdf`);
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers["content-type"]).toContain("application/pdf");
+  });
 });

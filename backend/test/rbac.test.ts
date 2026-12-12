@@ -125,8 +125,8 @@ describe("RBAC and multi-organization isolation", () => {
       .set("x-csrf-token", admin.csrf)
       .send({ role: "ANALYST" satisfies Role });
 
-    expect(await checkPerm("diagnostics:run")).toBe(200);
-    expect(await checkPerm("investigations:create")).toBe(200);
+    expect(await checkPerm("diagnostics:run")).toBe(403);
+    expect(await checkPerm("investigations:create")).toBe(403);
     expect(await checkPerm("reports:export")).toBe(200);
     expect(await checkPerm("investigations:approve")).toBe(403);
     expect(await checkPerm("machines:write")).toBe(403);
