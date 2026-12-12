@@ -19,7 +19,7 @@ export const EnvSchema = z.object({
   INTELLIGENCE_TIMEOUT_MS: z.coerce.number().int().min(200).default(3_000),
   INTELLIGENCE_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(1),
   INTELLIGENCE_INTERNAL_TOKEN: z.string().min(32).optional(),
-  INTELLIGENCE_INVESTIGATION_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(180_000).default(90_000),
+  INTELLIGENCE_INVESTIGATION_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(300_000),
   APP_PUBLIC_URL: z.string().url().default("http://localhost:5173"),
   SESSION_TTL_SECONDS: z.coerce.number().int().min(60).default(28_800),
   SESSION_MAX_LIFETIME_SECONDS: z.coerce.number().int().min(300).default(604_800),

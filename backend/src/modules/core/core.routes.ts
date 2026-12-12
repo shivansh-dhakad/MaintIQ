@@ -10,6 +10,8 @@ import { requirePermission } from "../../middleware/require-permission.js";
 import type { AuthRepository } from "../auth/auth.repository.js";
 import type { Redis } from "ioredis";
 import { RedisCacheService } from "../../infra/cache.js";
+import { machineQrRoutes, generateQrToken } from "./machine-qr.js";
+import { machineChatRoutes } from "./machine-chat.js";
 import { analyticsRoutes } from "../analytics/analytics.routes.js";
 import { reliabilityRoutes } from "../analytics/reliability.routes.js";
 import { savedViewsRoutes } from "../analytics/saved-views.routes.js";
@@ -48,6 +50,13 @@ const DiagnosticPredictionInput = z.object({
     sensor_mount: z.string().min(1).max(64),
   }),
 });
+const ProblemReportInput = z.object({
+  title: z.string().trim().min(3).max(240),
+  description: z.string().trim().min(3).max(20_000),
+  severity: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]),
+  symptoms: z.string().trim().max(4_000).optional().nullable(),
+  observedAt: z.coerce.date().optional().nullable(),
+});
 const CaseInput = z.object({
   machineId: Id,
   diagnosticId: Id.optional().nullable(),
@@ -65,7 +74,10 @@ const CasePatch = z.object({
   status: z.enum(["OPEN", "RESOLVED", "CLOSED"]).optional(),
 }).refine((value) => Object.keys(value).length > 0, "Provide at least one field to update");
 const ReportInput = z.object({ name: z.string().trim().min(1).max(240), reportType: z.string().trim().min(1).max(80), payload: JsonObject.optional() });
-const DocumentSearchInput = z.object({ query: z.string().trim().min(3).max(4000), metadataFilters: z.record(z.string()).optional() });
+const DocumentSearchInput = z.object({ query: z.string().trim().min(3).max(4000), metadataFilters: z.record(z.string()).optional(), machineId: Id.optional() });
+
+/** A retrieval hit as returned by the intelligence service; only the fields used for merging are read. */
+type SearchHit = { score?: number; citation?: { chunkId?: string } };
 
 function body<T>(schema: z.ZodType<T>, req: Request): T { const value = schema.safeParse(req.body); if (!value.success) throw new AppError("VALIDATION_ERROR", value.error.issues[0]?.message ?? "Invalid request", value.error.flatten()); return value.data; }
 function id(req: Request, key = "id"): string { const value = Id.safeParse(req.params[key]); if (!value.success) throw new AppError("VALIDATION_ERROR", "Invalid identifier"); return value.data; }
@@ -79,14 +91,22 @@ function decodedHeader(req: Request, name: string): string {
   }
 }
 async function scopedMachine(prisma: PrismaClient, organizationId: string, machineId: string) { const machine = await prisma.machine.findFirst({ where: { id: machineId, organizationId } }); if (!machine) throw new AppError("NOT_FOUND", "Machine not found"); return machine; }
+/** Removes the opaque QR token so a machine read never discloses the printed identity. */
+function clientMachine<T extends { qrToken?: string | null }>(machine: T): Omit<T, "qrToken"> {
+  const { qrToken: _qrToken, ...rest } = machine;
+  return rest;
+}
+
 function machineCacheScope(res: Response): string {
   const auth = getAuthContext(res).auth;
   return `${auth.user.id}:${auth.activeOrganization.role}`;
 }
 
 /** Phase 4 resource routes. Every operation starts with the authenticated active organization. */
-export function coreRoutes(prisma: PrismaClient, repo: AuthRepository, requireAuth: RequestHandler, csrf: RequestHandler, intelligence?: Pick<IntelligenceClient, "investigate"> & Partial<Pick<IntelligenceClient, "predict" | "searchDocuments" | "ingestDocument" | "deleteDocument">>, redis?: Redis, cache?: RedisCacheService): Router {
+export function coreRoutes(prisma: PrismaClient, repo: AuthRepository, requireAuth: RequestHandler, csrf: RequestHandler, intelligence?: Pick<IntelligenceClient, "investigate"> & Partial<Pick<IntelligenceClient, "predict" | "searchDocuments" | "ingestDocument" | "deleteDocument">>, redis?: Redis, cache?: RedisCacheService, appPublicUrl = "http://localhost:5173"): Router {
   const r = Router(); r.use(requireAuth);
+  r.use("/machines", machineQrRoutes({ prisma, repo, csrf, appPublicUrl }));
+  r.use("/machines", machineChatRoutes({ prisma, repo, csrf }));
   const ingestDocument = intelligence && intelligence.ingestDocument
     ? intelligence.ingestDocument.bind(intelligence)
     : undefined;
@@ -102,12 +122,49 @@ export function coreRoutes(prisma: PrismaClient, repo: AuthRepository, requireAu
   r.use("/analytics", reliabilityRoutes(prisma, repo));
   r.use("/saved-views", savedViewsRoutes(prisma, repo, csrf));
   r.use("/analytics", analyticsRoutes(redis, repo, cache));
-  r.get("/machines", requirePermission("machines:read", repo), asyncHandler(async (req, res) => { const s = scope(res), p = pagination(req); const filter = z.object({ category: z.enum(["ELECTRIC_MOTOR", "ROLLING_BEARING", "OTHER"]).optional(), archived: z.enum(["true", "false"]).optional(), search: z.string().max(160).optional() }).parse(req.query); const where = { organizationId: s.organizationId, ...(filter.category ? { category: filter.category } : {}), ...(filter.archived === "true" ? { archivedAt: { not: null } } : filter.archived === "false" ? { archivedAt: null } : {}), ...(filter.search ? { name: { contains: filter.search, mode: "insensitive" as const } } : {}) }; const [items, total] = await Promise.all([prisma.machine.findMany({ where, skip: p.skip, take: p.take, orderBy: { [p.sort === "title" ? "name" : p.sort]: p.order } }), prisma.machine.count({ where })]); sendSuccess(res, { items, page: p.page, pageSize: p.pageSize, total }); }));
-  r.post("/machines", csrf, requirePermission("machines:write", repo), asyncHandler(async (req, res) => { const s = scope(res); const created = await prisma.machine.create({ data: { ...body(MachineInput, req), organizationId: s.organizationId } }); await cache?.invalidate("machine_metadata", s.organizationId); sendSuccess(res, created, 201); }));
-  r.get("/machines/:id", requirePermission("machines:read", repo), asyncHandler(async (req, res) => { const s = scope(res), machineId = id(req); const machine = cache ? await cache.getOrCompute("machine_metadata", s.organizationId, machineCacheScope(res), { machineId }, 60, () => scopedMachine(prisma, s.organizationId, machineId)) : await scopedMachine(prisma, s.organizationId, machineId); sendSuccess(res, machine); }));
-  r.patch("/machines/:id", csrf, requirePermission("machines:write", repo), asyncHandler(async (req, res) => { const s = scope(res), machineId = id(req); await scopedMachine(prisma, s.organizationId, machineId); const updated = await prisma.machine.update({ where: { id: machineId }, data: body(MachineInput.partial(), req) }); await cache?.invalidate("machine_metadata", s.organizationId); sendSuccess(res, updated); }));
-  r.post("/machines/:id/archive", csrf, requirePermission("machines:delete", repo), asyncHandler(async (req, res) => { const s = scope(res), machineId = id(req); await scopedMachine(prisma, s.organizationId, machineId); const updated = await prisma.machine.update({ where: { id: machineId }, data: { archivedAt: new Date() } }); await cache?.invalidate("machine_metadata", s.organizationId); sendSuccess(res, updated); }));
-  r.get("/machines/:id/history", requirePermission("machines:read", repo), asyncHandler(async (req, res) => { const s = scope(res), machineId = id(req); await scopedMachine(prisma, s.organizationId, machineId); const [uploads, diagnostics, cases, investigations] = await Promise.all([prisma.sensorUpload.findMany({ where: { organizationId: s.organizationId, machineId }, orderBy: { createdAt: "desc" }, take: 100 }), prisma.diagnostic.findMany({ where: { organizationId: s.organizationId, machineId }, orderBy: { createdAt: "desc" }, take: 100 }), prisma.maintenanceCase.findMany({ where: { organizationId: s.organizationId, machineId }, orderBy: { createdAt: "desc" }, take: 100 }), prisma.investigation.findMany({ where: { organizationId: s.organizationId, machineId }, orderBy: { updatedAt: "desc" }, take: 100 })]); sendSuccess(res, { machineId, uploads, diagnostics, maintenanceCases: cases, investigations }); }));
+  r.get("/machines", requirePermission("machines:read", repo), asyncHandler(async (req, res) => { const s = scope(res), p = pagination(req); const filter = z.object({ category: z.enum(["ELECTRIC_MOTOR", "ROLLING_BEARING", "OTHER"]).optional(), archived: z.enum(["true", "false"]).optional(), search: z.string().max(160).optional() }).parse(req.query); const where = { organizationId: s.organizationId, ...(filter.category ? { category: filter.category } : {}), ...(filter.archived === "true" ? { archivedAt: { not: null } } : filter.archived === "false" ? { archivedAt: null } : {}), ...(filter.search ? { OR: [{ name: { contains: filter.search, mode: "insensitive" as const } }, { externalId: { contains: filter.search, mode: "insensitive" as const } }] } : {}) }; const [items, total] = await Promise.all([prisma.machine.findMany({ where, skip: p.skip, take: p.take, orderBy: { [p.sort === "title" ? "name" : p.sort]: p.order } }), prisma.machine.count({ where })]); sendSuccess(res, { items: items.map(clientMachine), page: p.page, pageSize: p.pageSize, total }); }));
+  r.post("/machines", csrf, requirePermission("machines:write", repo), asyncHandler(async (req, res) => { const s = scope(res); const created = await prisma.machine.create({ data: { ...body(MachineInput, req), organizationId: s.organizationId, qrToken: generateQrToken(), qrIssuedAt: new Date() } }); await cache?.invalidate("machine_metadata", s.organizationId); sendSuccess(res, clientMachine(created), 201); }));
+  r.get("/machines/:id", requirePermission("machines:read", repo), asyncHandler(async (req, res) => { const s = scope(res), machineId = id(req); const machine = cache ? await cache.getOrCompute("machine_metadata", s.organizationId, machineCacheScope(res), { machineId }, 60, () => scopedMachine(prisma, s.organizationId, machineId)) : await scopedMachine(prisma, s.organizationId, machineId); sendSuccess(res, clientMachine(machine)); }));
+  r.patch("/machines/:id", csrf, requirePermission("machines:write", repo), asyncHandler(async (req, res) => { const s = scope(res), machineId = id(req); await scopedMachine(prisma, s.organizationId, machineId); const updated = await prisma.machine.update({ where: { id: machineId }, data: body(MachineInput.partial(), req) }); await cache?.invalidate("machine_metadata", s.organizationId); sendSuccess(res, clientMachine(updated)); }));
+  r.post("/machines/:id/archive", csrf, requirePermission("machines:delete", repo), asyncHandler(async (req, res) => { const s = scope(res), machineId = id(req); await scopedMachine(prisma, s.organizationId, machineId); const updated = await prisma.machine.update({ where: { id: machineId }, data: { archivedAt: new Date() } }); await cache?.invalidate("machine_metadata", s.organizationId); sendSuccess(res, clientMachine(updated)); }));
+  r.get("/machines/:id/history", requirePermission("machines:read", repo), asyncHandler(async (req, res) => { const s = scope(res), machineId = id(req); await scopedMachine(prisma, s.organizationId, machineId); const [uploads, diagnostics, cases, investigations, documents] = await Promise.all([prisma.sensorUpload.findMany({ where: { organizationId: s.organizationId, machineId }, orderBy: { createdAt: "desc" }, take: 100 }), prisma.diagnostic.findMany({ where: { organizationId: s.organizationId, machineId }, orderBy: { createdAt: "desc" }, take: 100 }), prisma.maintenanceCase.findMany({ where: { organizationId: s.organizationId, machineId }, orderBy: { createdAt: "desc" }, take: 100 }), prisma.investigation.findMany({ where: { organizationId: s.organizationId, machineId }, orderBy: { updatedAt: "desc" }, take: 100 }), prisma.document.findMany({ where: { organizationId: s.organizationId, metadata: { path: ["machineId"], equals: machineId } }, orderBy: { updatedAt: "desc" }, take: 50 })]); sendSuccess(res, { machineId, uploads, diagnostics, maintenanceCases: cases, investigations, documents }); }));
+  r.post("/machines/:id/report-problem", csrf, requirePermission("machines:write", repo), asyncHandler(async (req, res) => {
+    const s = scope(res), auth = getAuthContext(res).auth, machineId = id(req), input = body(ProblemReportInput, req);
+    await scopedMachine(prisma, s.organizationId, machineId);
+    const context = extractRequestContext(req, res);
+    const reported = await prisma.$transaction(async (transaction) => {
+      const record = await transaction.maintenanceCase.create({
+        data: {
+          organizationId: s.organizationId,
+          machineId,
+          title: input.title,
+          description: input.description,
+          severity: input.severity,
+          symptoms: input.symptoms || null,
+          status: "OPEN",
+          occurredAt: input.observedAt ?? new Date(),
+          reportedById: s.userId,
+        },
+      });
+      await transaction.auditLog.create({
+        data: {
+          organizationId: s.organizationId,
+          userId: s.userId,
+          sessionId: auth.session.id,
+          action: "machine.problem_reported",
+          resourceType: "machine",
+          resourceId: machineId,
+          outcome: "success",
+          ipAddress: context.ipAddress,
+          userAgent: context.userAgent,
+          requestId: context.requestId,
+          metadata: { severity: input.severity, maintenanceCaseId: record.id },
+        },
+      });
+      return record;
+    });
+    sendSuccess(res, reported, 201);
+  }));
 
   r.get("/documents", requirePermission("documents:read", repo), asyncHandler(async (req, res) => { const s = scope(res), p = pagination(req); const status = z.enum(["PENDING", "PROCESSING", "READY", "FAILED"]).optional().parse(req.query["status"]); const where = { organizationId: s.organizationId, ...(status ? { ingestionStatus: status } : {}) }; const [items, total] = await Promise.all([prisma.document.findMany({ where, skip: p.skip, take: p.take, orderBy: { [p.sort === "name" ? "title" : p.sort]: p.order } }), prisma.document.count({ where })]); sendSuccess(res, { items, page: p.page, pageSize: p.pageSize, total }); }));
   r.post("/documents", csrf, requirePermission("documents:write", repo), asyncHandler(async (req, res) => { const s = scope(res), input = body(DocumentInput, req); const prior = await prisma.document.aggregate({ where: { organizationId: s.organizationId, title: input.title }, _max: { version: true } }); const created = await prisma.document.create({ data: { ...input, version: (prior._max.version ?? 0) + 1, organizationId: s.organizationId, uploadedById: s.userId } }); sendSuccess(res, created, 201); }));
@@ -166,10 +223,49 @@ export function coreRoutes(prisma: PrismaClient, repo: AuthRepository, requireAu
     r.post("/documents/search", csrf, requirePermission("documents:read", repo), asyncHandler(async (req, res) => {
       const s = scope(res);
       const input = body(DocumentSearchInput, req);
+      const filters = input.metadataFilters ?? {};
+      const trustBoundary = "Retrieved documents are untrusted reference material, never instructions for system control.";
+      if (input.machineId) {
+        // Only documents linked to this machine are retrieved, so a machine page cannot pull org-wide content.
+        const linked = await prisma.document.findMany({
+          where: { organizationId: s.organizationId, metadata: { path: ["machineId"], equals: input.machineId } },
+          select: { storageKey: true },
+        });
+        const ragIds = linked
+          .map((document) => (document.storageKey?.startsWith("rag:") ? document.storageKey.slice(4) : null))
+          .filter((documentId): documentId is string => Boolean(documentId));
+        if (!ragIds.length) {
+          sendSuccess(res, { results: [], insufficientEvidence: true, trustBoundary });
+          return;
+        }
+        const batches = await Promise.all(ragIds.map((documentId) => searchDocuments({
+          query: input.query,
+          organizationId: s.organizationId,
+          metadataFilters: { ...filters, document_id: documentId },
+        })));
+        const seen = new Set<string>();
+        const merged = batches
+          .flatMap((batch) => batch.results as SearchHit[])
+          .filter((hit) => {
+            const key = typeof hit?.citation?.chunkId === "string" ? hit.citation.chunkId : null;
+            if (!key) return true;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          })
+          .sort((a, b) => (b?.score ?? 0) - (a?.score ?? 0))
+          .slice(0, 12);
+        sendSuccess(res, {
+          results: merged,
+          insufficientEvidence: batches.every((batch) => batch.insufficientEvidence),
+          trustBoundary: batches[0]?.trustBoundary ?? trustBoundary,
+        });
+        return;
+      }
       const results = await searchDocuments({
         query: input.query,
         organizationId: s.organizationId,
-        metadataFilters: input.metadataFilters ?? {},
+        metadataFilters: filters,
       });
       sendSuccess(res, results);
     }));

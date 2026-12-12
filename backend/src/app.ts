@@ -138,7 +138,7 @@ export function createApp({ env, logger, probes, auth, core }: AppDeps): Express
       const cache = core.redis ? new RedisCacheService(core.redis, logger) : undefined;
       app.use(
         "/api/v1",
-        coreRoutes(core.prisma, auth.repo, requireAuth, csrfGuard, core.intelligence, core.redis, cache),
+        coreRoutes(core.prisma, auth.repo, requireAuth, csrfGuard, core.intelligence, core.redis, cache, env.APP_PUBLIC_URL),
       );
     }
 

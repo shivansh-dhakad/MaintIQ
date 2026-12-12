@@ -62,7 +62,7 @@ export class IntelligenceClient {
     private readonly timeoutMs: number,
     private readonly maxRetries: number,
     private readonly internalToken?: string,
-    private readonly investigationTimeoutMs = 90_000,
+    private readonly investigationTimeoutMs = 300_000,
   ) {}
 
   async liveness(): Promise<LivenessData> {
