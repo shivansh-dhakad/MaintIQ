@@ -1,0 +1,160 @@
+/* Machine digital profile: one machine per page. Layout follows the approved profile
+   reference (contextual header, health card, record tabs, specifications, field rail).
+   Colour comes from tokens.css only, so both themes stay unchanged. */
+
+/* ---------- Contextual header ---------- */
+.mp-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: var(--space-4); padding-bottom: var(--space-4); margin-bottom: var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+.mp-head__main { display: grid; gap: var(--space-2); min-width: 0; }
+.mp-head__crumbs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono); font-size: var(--text-xs);
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.mp-back {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  color: var(--color-link); text-decoration: none; letter-spacing: 0.06em;
+}
+.mp-back:hover { text-decoration: underline; }
+.mp-head__title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.mp-head__title { font-family: var(--font-display); font-size: clamp(1.9rem, 3.4vw, 2.6rem); line-height: 1.02; }
+.mp-head__meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
+  color: var(--color-text-muted); font-size: var(--text-sm);
+}
+.mp-head__meta svg { color: var(--color-accent); }
+.mp-head__meta .mp-mono { font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.mp-head__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* ---------- Badges ---------- */
+.mp-badge {
+  display: inline-flex; align-items: center; padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display); font-weight: 600; font-size: var(--text-xs);
+  letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+}
+.mp-badge--success { background: var(--color-success-bg); color: var(--color-success); }
+.mp-badge--warning { background: var(--color-warning-bg); color: var(--color-warning); }
+.mp-badge--danger { background: var(--color-danger-bg); color: var(--color-danger); }
+.mp-badge--info { background: var(--color-info-bg); color: var(--color-info); }
+.mp-badge--neutral { background: var(--color-bg); color: var(--color-text-muted); box-shadow: inset 0 0 0 1px var(--color-border); }
+
+/* ---------- Board ---------- */
+.mp-grid { display: grid; gap: var(--space-4); align-items: start; }
+.mp-grid > * { min-width: 0; }
+@media (min-width: 1100px) { .mp-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+.mp-main, .mp-rail { display: grid; gap: var(--space-4); min-width: 0; }
+
+.mp-card {
+  display: flex; flex-direction: column; gap: var(--space-4); min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.mp-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
+.mp-card__title-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.mp-card__title { font-family: var(--font-display); font-size: var(--text-xl); }
+.mp-card__sub { margin-top: 2px; max-width: 44rem; color: var(--color-text-muted); font-size: var(--text-sm); }
+
+/* ---------- Health summary ---------- */
+.mp-stats { display: grid; gap: var(--space-3); }
+@media (min-width: 640px) { .mp-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mp-stat {
+  display: grid; gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg);
+}
+.mp-stat__label { color: var(--color-text-muted); font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.1em; text-transform: uppercase; }
+.mp-stat__value { font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.1; text-transform: capitalize; }
+.mp-stat__value--warning { color: var(--color-warning); }
+.mp-stat__note { color: var(--color-text-muted); font-size: var(--text-sm); }
+
+.mp-scores { display: grid; gap: var(--space-2); }
+.mp-scores__head {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.1em; text-transform: uppercase;
+}
+.mp-score { display: grid; grid-template-columns: minmax(5rem, 9rem) minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
+.mp-score__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+.mp-score__track { height: 0.45rem; overflow: hidden; border-radius: 999px; background: var(--color-border); }
+.mp-score__fill { display: block; height: 100%; border-radius: 999px; background: var(--color-accent); }
+.mp-score__value { color: var(--color-text-muted); font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.mp-score--top .mp-score__label { font-weight: 600; color: var(--color-text); }
+.mp-score--top .mp-score__fill { background: var(--color-warning); }
+.mp-score--top .mp-score__value { color: var(--color-warning); }
+
+.mp-note { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--color-text-muted); font-size: var(--text-sm); }
+.mp-note svg { flex: none; margin-top: 0.15rem; }
+
+/* ---------- Recorded activity ---------- */
+.mp-records__tabs { max-width: 100%; overflow-x: auto; }
+.mp-records__list {
+  display: grid; overflow: hidden;
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg);
+}
+.mp-record {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: var(--space-3); padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+.mp-record:first-child { border-top: 0; }
+.mp-record__body { display: grid; gap: 2px; min-width: 0; }
+.mp-record__title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); }
+.mp-record__meta { color: var(--color-text-muted); font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mp-record__note { color: var(--color-text-muted); font-size: var(--text-sm); }
+.mp-record__side { display: flex; align-items: center; gap: var(--space-3); }
+.mp-record__score { font-family: var(--font-mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.mp-record__action {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface);
+  color: var(--color-text); font-family: var(--font-display); font-weight: 600; font-size: var(--text-xs);
+  text-decoration: none; white-space: nowrap;
+}
+.mp-record__action:hover { border-color: var(--color-border-strong); }
+
+/* ---------- Asset specifications ---------- */
+.mp-specs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin: 0; }
+@media (min-width: 640px) { .mp-specs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.mp-specs dt { color: var(--color-text-muted); font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.1em; text-transform: uppercase; }
+.mp-specs dd { margin: 2px 0 0; font-size: var(--text-sm); overflow-wrap: anywhere; }
+.mp-specs .mp-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* ---------- Field actions ---------- */
+.mp-actions { display: grid; gap: var(--space-2); }
+.mp-action {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg);
+  color: var(--color-text); text-align: left; text-decoration: none; cursor: pointer;
+  font-family: var(--font-display); font-weight: 600; font-size: var(--text-sm);
+}
+.mp-action:hover { border-color: var(--color-border-strong); }
+.mp-action__label { display: inline-flex; align-items: center; gap: var(--space-2); }
+.mp-action__end { color: var(--color-text-muted); }
+.mp-action svg { flex: none; }
+.mp-action--accent { border-color: transparent; background: var(--color-info-bg); color: var(--color-info); }
+.mp-action--accent:hover { border-color: var(--color-info); }
+.mp-action--accent .mp-action__end { color: var(--color-info); }
+.mp-action__icon--warning { color: var(--color-warning); }
+.mp-action__icon--accent { color: var(--color-accent); }
+
+/* ---------- QR card inside the rail ---------- */
+.mp-rail .qr-panel { grid-template-columns: minmax(0, 1fr); }
+.mp-rail .qr-panel__code { min-height: 0; }
+.mp-rail .qr-panel__code img { max-width: 190px; }
+.mp-rail .qr-panel__actions > .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.mp-rail .qr-panel__actions > .row .btn { justify-content: center; padding-inline: var(--space-2); }
+.mp-qr__footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.mp-qr__link {
+  display: inline-flex; align-items: center; gap: var(--space-1);
+  border: 0; background: none; padding: 0;
+  color: var(--color-link); font-family: var(--font-display); font-weight: 600; font-size: var(--text-xs);
+  text-decoration: none; cursor: pointer; white-space: nowrap;
+}
+.mp-qr__link:hover { text-decoration: underline; }
+.mp-qr__link--muted { color: var(--color-text-muted); font-weight: 400; }

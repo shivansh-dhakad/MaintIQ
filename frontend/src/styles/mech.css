@@ -351,3 +351,16 @@
   max-height: 30rem;
   min-height: 30rem;
 }
+
+/* Mobile machine registry: asset cards closer to the supplied design. */
+@media (max-width: 767px) {
+  .mech-board .workspace-mobile-list .mech-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+    padding: var(--space-3);
+  }
+  .mech-board .workspace-mobile-list .mech-row > .badge {
+    justify-self: start;
+    margin-top: var(--space-1);
+  }
+}

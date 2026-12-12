@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BrainCircuit, CheckCircle2, FileCheck2, FileSearch, MessageSquareText, Sparkles } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
 import { InvestigationReport } from "../components/engineer/EngineerPanels";
@@ -49,7 +50,8 @@ export function InvestigationsPage() {
     queryKey: ["workspace", "diagnostics", activeOrganization?.organizationId],
     queryFn: ({ signal }) => getData("/diagnostics", DiagnosticListSchema, signal),
   });
-  const [machineId, setMachineId] = useState("");
+  const [searchParams] = useSearchParams();
+  const [machineId, setMachineId] = useState(() => searchParams.get("machine") ?? "");
   const [question, setQuestion] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [feedback, setFeedback] = useState("");

@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, Check, ClipboardList, Eye, FileSpreadsheet, FileText, FileUp, ListChecks, Search, Trash2, X } from "lucide-react";
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
 import { Badge, Button, Card, EmptyState, ErrorState, HoldButton, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
@@ -125,11 +126,29 @@ export function KnowledgeExplorerPage() {
   const [textFilter, setTextFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
-  const [machineFilter, setMachineFilter] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const machineParam = searchParams.get("machine") ?? "";
+  const [machineFilter, setMachineFilter] = useState(machineParam);
 
   const [review, setReview] = useState<{ doc: KnowledgeDocument; chunks: Chunk[]; loading: boolean; error?: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMachineFilter(machineParam);
+    setResults(null);
+  }, [machineParam]);
+
+  const machineParamName = machinesQuery.data?.items.find((item) => item.id === machineParam)?.name;
+
+  /** The machine filter is kept in the URL, so a link from a machine profile can scope the library. */
+  function applyMachineFilter(value: string) {
+    setMachineFilter(value);
+    const next = new URLSearchParams(searchParams);
+    if (value) next.set("machine", value);
+    else next.delete("machine");
+    setSearchParams(next, { replace: true });
+  }
 
   const appliesOptions = useMemo(() => [
     { value: "general", label: "All machines (general)" },
@@ -221,7 +240,7 @@ export function KnowledgeExplorerPage() {
     try {
       const response = await apiMutate("POST", "/documents/search", {
         schema: SearchResponseSchema,
-        body: { query: searchText.trim() },
+        body: { query: searchText.trim(), ...(machineFilter ? { machineId: machineFilter } : {}) },
         timeoutMs: 30_000,
       });
       setResults(response.data);
@@ -282,6 +301,12 @@ export function KnowledgeExplorerPage() {
       <div className="stack">
         {notice ? <p className="workspace-success" role="status">{notice}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
+        {machineParam ? (
+          <div className="workspace-callout row" role="status" style={{ justifyContent: "space-between", gap: "var(--space-3)" }}>
+            <span>Showing only documents linked to <strong>{machineParamName ?? "this machine"}</strong>.</span>
+            <Button size="sm" variant="secondary" onClick={() => applyMachineFilter("")}>Show all documents</Button>
+          </div>
+        ) : null}
 
         {showUpload && canWrite ? (
           <Card title="Upload a knowledge document">
@@ -311,10 +336,16 @@ export function KnowledgeExplorerPage() {
             <Input label="Question or phrase" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search indexed content (e.g. bearing lubrication inspection interval)…" />
             <Button type="submit" loading={searching} disabled={searchText.trim().length < 3} leadingIcon={<Search size={16} aria-hidden="true" />}>Search</Button>
           </form>
+          {machineFilter ? (
+            <p className="workspace-muted row" style={{ justifyContent: "space-between", gap: "var(--space-3)", marginTop: "var(--space-2)" }}>
+              <span>Search is limited to documents linked to <strong>{machines.find((item) => item.id === machineFilter)?.name ?? "this machine"}</strong>.</span>
+              <button type="button" className="pub-footer__link" onClick={() => applyMachineFilter("")}>Search all documents</button>
+            </p>
+          ) : null}
           <div className="admin-toolbar" style={{ marginTop: "var(--space-3)" }}>
             <Select label="Document type" value={typeFilter} options={typeOptions} onChange={(event) => setTypeFilter(event.target.value)} />
             <Select label="Machine type" value={categoryFilter} options={[{ value: "", label: "All machine types" }, ...Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }))]} onChange={(event) => setCategoryFilter(event.target.value)} />
-            <Select label="Machine" value={machineFilter} options={[{ value: "", label: "All machines" }, ...machines.map((machine) => ({ value: machine.id, label: machine.name }))]} onChange={(event) => setMachineFilter(event.target.value)} />
+            <Select label="Machine" value={machineFilter} options={[{ value: "", label: "All machines" }, ...machines.map((machine) => ({ value: machine.id, label: machine.name }))]} onChange={(event) => applyMachineFilter(event.target.value)} />
           </div>
           {results ? (
             <div className="stack workspace-search-results" aria-live="polite" style={{ marginTop: "var(--space-3)" }}>

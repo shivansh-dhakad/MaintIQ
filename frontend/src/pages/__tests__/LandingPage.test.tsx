@@ -133,7 +133,7 @@ describe("LandingPage", () => {
     expect(screen.getByRole("heading", { name: /privacy & data isolation/i })).toBeInTheDocument();
   });
 
-  it("offers local demo login for admin, engineer, and analyst but not viewer", () => {
+  it("offers local demo login for admin, engineer, analyst, and viewer", () => {
     renderApp("/login");
     expect(screen.getByRole("heading", { name: /sign in to feron/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/work email/i)).toBeInTheDocument();
@@ -142,6 +142,6 @@ describe("LandingPage", () => {
     expect(screen.getByRole("button", { name: "Admin demo" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Engineer demo" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Analyst demo" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /viewer demo/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Viewer demo" })).toBeInTheDocument();
   });
 });

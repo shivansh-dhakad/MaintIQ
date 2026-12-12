@@ -39,6 +39,7 @@ import {
   KnowledgeExplorerPage,
   MachineDetailPage,
   MachinesPage,
+  ScanMachinePage,
   MaintenanceHistoryPage,
   AnalyticsOverviewPage,
   AnalyticsFleetPage,
@@ -160,6 +161,7 @@ export function App() {
               <Route path="assistant" element={<ProtectedRoute requiredPermission="investigations:read"><AssistantPage /></ProtectedRoute>} />
               <Route path="machines" element={<ProtectedRoute requiredPermission="machines:read"><MachinesPage /></ProtectedRoute>} />
               <Route path="machines/:id" element={<ProtectedRoute requiredPermission="machines:read"><MachineDetailPage /></ProtectedRoute>} />
+              <Route path="scan" element={<ProtectedRoute requiredPermission="machines:read"><ScanMachinePage /></ProtectedRoute>} />
               <Route path="diagnostics" element={<ProtectedRoute requiredPermission="diagnostics:read"><DiagnosticsPage /></ProtectedRoute>} />
               <Route path="investigations" element={<ProtectedRoute requiredPermission="investigations:read"><InvestigationsPage /></ProtectedRoute>} />
               <Route path="knowledge" element={<ProtectedRoute requiredPermission="documents:read"><KnowledgeExplorerPage /></ProtectedRoute>} />

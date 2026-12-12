@@ -7,6 +7,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { MechHeader, MechPanel, MechRow, MechStats, MechTabs, MechTiles } from "../components/engineer/Mech";
 import { Badge, Button, ErrorState, ResponsiveContainer, Skeleton } from "../components/ui";
 import { assetProfile } from "../lib/admin";
+import { useIsMobile } from "../lib/useIsMobile";
 import { buildPriority, documentMachineId, prettyFault, confidenceLabel, workingMachines } from "../lib/engineer";
 import {
   CaseSchema,
@@ -104,6 +105,7 @@ export function EngineerHome() {
   const [queueTab, setQueueTab] = useState<string>("all");
   const [railTab, setRailTab] = useState<string>("investigations");
   const [selectedId, setSelectedId] = useState("");
+  const isMobile = useIsMobile();
 
   const openOrders = scopedCases.filter((item) => item.status === "OPEN");
   const overdueOrders = priority.overdue.filter((item) => item.id.startsWith("wo-"));
@@ -123,6 +125,162 @@ export function EngineerHome() {
   const activeMachine = activeItem?.machineId ? machineById.get(activeItem.machineId) : undefined;
   const activeDiagnostic = activeMachine ? latestByMachine.get(activeMachine.id) : undefined;
   const tabCount = (key: string) => priority.queue.filter((item) => key === "all" || item.group === key).length;
+
+  if (isMobile) {
+    if (failed) {
+      return (
+        <div className="mobile-workspace">
+          <ErrorState title="Workspace unavailable" description="Machines, diagnostics or work orders could not be loaded." action={<Button variant="secondary" onClick={refresh}>Retry</Button>} />
+        </div>
+      );
+    }
+    if (pending) {
+      return (
+        <div className="mobile-workspace" aria-busy="true">
+          <Skeleton height="6rem" />
+          <Skeleton height="12rem" />
+          <Skeleton height="12rem" />
+        </div>
+      );
+    }
+    return (
+      <div className="mobile-workspace">
+        <header className="mobile-ws-header">
+          <span className="mobile-ws-eyebrow">Maintenance engineer · {scope.machines.length} assets</span>
+          <h1 className="mobile-ws-title">Maintenance workspace</h1>
+          <p className="mobile-ws-desc">Triage overdue work orders and high-confidence vibration alerts in one queue.</p>
+          <div className="mobile-ws-actions">
+            <Link className="btn btn--secondary btn--sm" to="/assistant">Ask assistant</Link>
+            <Link className="btn btn--secondary btn--sm" to="/diagnostics">Diagnostics</Link>
+            <Link className="btn btn--primary btn--sm" to="/work-orders">Open work orders</Link>
+          </div>
+        </header>
+
+        <section className="mobile-kpi-grid" aria-label="Operational summary">
+          <article className="mobile-kpi-card">
+            <header className="mobile-kpi-head">
+              <h2 className="mobile-kpi-label">Machines</h2>
+              <Boxes size={16} aria-hidden="true" />
+            </header>
+            <p className="mobile-kpi-value">{scope.machines.length}</p>
+            <p className="mobile-kpi-note">{flagged.length} need attention</p>
+          </article>
+          <article className="mobile-kpi-card">
+            <header className="mobile-kpi-head">
+              <h2 className="mobile-kpi-label">Work orders</h2>
+              <ClipboardList size={16} aria-hidden="true" />
+            </header>
+            <p className="mobile-kpi-value">{openOrders.length}</p>
+            <p className="mobile-kpi-note mobile-kpi-note--danger">{overdueOrders.length} overdue</p>
+          </article>
+          <article className="mobile-kpi-card">
+            <header className="mobile-kpi-head">
+              <h2 className="mobile-kpi-label">Alerts</h2>
+              <TriangleAlert size={16} aria-hidden="true" />
+            </header>
+            <p className="mobile-kpi-value">{priority.alerts.length}</p>
+            <p className="mobile-kpi-note">{confidenceNote}</p>
+          </article>
+          <article className="mobile-kpi-card">
+            <header className="mobile-kpi-head">
+              <h2 className="mobile-kpi-label">Inspections</h2>
+              <CalendarClock size={16} aria-hidden="true" />
+            </header>
+            <p className="mobile-kpi-value">{priority.inspections.length}</p>
+            <p className="mobile-kpi-note">{priority.overdue.length} past due</p>
+          </article>
+        </section>
+
+        <section className="mobile-queue">
+          <div className="mobile-queue-head">
+            <div>
+              <h2 className="mobile-queue-title">Priority action queue</h2>
+              <p className="mobile-queue-sub">Tap an item to update Quick inspect.</p>
+            </div>
+          </div>
+          <div className="mobile-tabs" role="tablist" aria-label="Queue filter">
+            {QUEUE_TABS.map((tab) => (
+              <button
+                key={tab.key}
+                role="tab"
+                aria-selected={queueTab === tab.key}
+                className={`mobile-tab${queueTab === tab.key ? " mobile-tab--active" : ""}`}
+                onClick={() => setQueueTab(tab.key)}
+              >
+                {tab.label} ({tabCount(tab.key)})
+              </button>
+            ))}
+          </div>
+          <div className="mobile-queue-list mobile-queue-list--scroll">
+            {visibleQueue.length ? (
+              visibleQueue.map((item) => {
+                const machine = item.machineId ? machineById.get(item.machineId) : undefined;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`mobile-queue-card${activeItem?.id === item.id ? " mobile-queue-card--active" : ""}`}
+                    onClick={() => setSelectedId(item.id)}
+                  >
+                    <div className="mobile-queue-card-head">
+                      <h3 className="mobile-queue-card-title">{item.title}</h3>
+                      <Badge tone={item.tone}>{item.badge}</Badge>
+                    </div>
+                    {machine ? <p className="mobile-queue-card-id">{machine.externalId}</p> : null}
+                    <p className="mobile-queue-card-meta">{item.detail}</p>
+                  </button>
+                );
+              })
+            ) : (
+              <p className="workspace-muted">Nothing in this bucket.</p>
+            )}
+          </div>
+        </section>
+
+        <article className="mobile-inspect">
+          <header className="mobile-inspect-head">
+            <div>
+              <span className="mobile-inspect-eyebrow">Quick inspect</span>
+              <h2 className="mobile-inspect-title">{activeMachine?.name ?? activeItem?.title ?? "No task selected"}</h2>
+              <p className="mobile-inspect-sub">
+                {activeMachine
+                  ? [activeMachine.model, activeMachine.location ?? assetProfile(activeMachine).productionLine].filter(Boolean).join(" · ")
+                  : "Select a queue item to see its machine."}
+              </p>
+            </div>
+            {activeItem ? <Badge tone={activeItem.tone}>{activeItem.badge}</Badge> : null}
+          </header>
+          {activeMachine ? (
+            <>
+              <div className="mobile-inspect-grid">
+                <div className="mobile-inspect-cell">
+                  <span className="mobile-inspect-cell-label">Plant ID</span>
+                  <span className="mobile-inspect-cell-value">{activeMachine.externalId ?? "Not recorded"}</span>
+                </div>
+                <div className="mobile-inspect-cell">
+                  <span className="mobile-inspect-cell-label">Criticality</span>
+                  <span className="mobile-inspect-cell-value">{activeMachine.criticality ?? "—"}/5</span>
+                </div>
+                <div className="mobile-inspect-cell">
+                  <span className="mobile-inspect-cell-label">Latest class</span>
+                  <span className="mobile-inspect-cell-value">{activeDiagnostic ? prettyFault(activeDiagnostic.faultClass) : "Not assessed"}</span>
+                </div>
+                <div className="mobile-inspect-cell">
+                  <span className="mobile-inspect-cell-label">Confidence</span>
+                  <span className="mobile-inspect-cell-value">{activeDiagnostic ? confidenceLabel(activeDiagnostic.confidence) : "—"}</span>
+                </div>
+              </div>
+              <p className="mobile-inspect-note">{activeItem?.detail ?? "This machine has no open task."}</p>
+              <div className="mobile-inspect-actions">
+                <Link className="btn btn--primary btn--sm" to={activeItem?.href ?? "/work-orders"}>Open task</Link>
+                <Link className="btn btn--secondary btn--sm" to={`/diagnostics?machine=${activeMachine.id}`}>Diagnose</Link>
+              </div>
+            </>
+          ) : null}
+        </article>
+      </div>
+    );
+  }
 
   return (
     <ResponsiveContainer size="wide">

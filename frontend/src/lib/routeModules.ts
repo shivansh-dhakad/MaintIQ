@@ -9,6 +9,8 @@ const load = {
   workOrders: () => import("../pages/WorkOrdersPage"),
   assistant: () => import("../pages/AssistantPage"),
   machines: () => import("../pages/MachinesPages"),
+  machineProfile: () => import("../pages/MachineDigitalProfile"),
+  scan: () => import("../pages/ScanMachinePage"),
   diagnostics: () => import("../pages/DiagnosticsPage"),
   investigations: () => import("../pages/InvestigationsPage"),
   knowledge: () => import("../pages/KnowledgeExplorerPage"),
@@ -34,7 +36,8 @@ const load = {
 
 export const WorkspaceDashboardPage = lazy(async () => ({ default: (await load.dashboard()).WorkspaceDashboardPage }));
 export const MachinesPage = lazy(async () => ({ default: (await load.machines()).MachinesPage }));
-export const MachineDetailPage = lazy(async () => ({ default: (await load.machines()).MachineDetailPage }));
+export const MachineDetailPage = lazy(async () => ({ default: (await load.machineProfile()).MachineDetailPage }));
+export const ScanMachinePage = lazy(async () => ({ default: (await load.scan()).ScanMachinePage }));
 export const DiagnosticsPage = lazy(async () => ({ default: (await load.diagnostics()).DiagnosticsPage }));
 export const EngineerWorkspacePage = lazy(async () => ({ default: (await load.engineerWorkspace()).EngineerHome }));
 export const WorkOrdersPage = lazy(async () => ({ default: (await load.workOrders()).WorkOrdersPage }));
@@ -67,6 +70,7 @@ export const DesignSystemPage = import.meta.env.DEV
 const ROUTE_PRELOADS: Record<string, () => Promise<unknown>> = {
   "/dashboard": load.dashboard,
   "/machines": load.machines,
+  "/scan": load.scan,
   "/workspace": load.engineerWorkspace,
   "/work-orders": load.workOrders,
   "/assistant": load.assistant,

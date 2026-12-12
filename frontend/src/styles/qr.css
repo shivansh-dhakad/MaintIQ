@@ -1,0 +1,92 @@
+/* QR machine identification: the label panel, the camera scanner and diagnostic score bars. */
+
+/* ---------- QR management panel ---------- */
+.qr-panel { display: grid; gap: var(--space-4); }
+@media (min-width: 760px) {
+  .qr-panel { grid-template-columns: 14rem minmax(0, 1fr); align-items: start; }
+}
+
+.qr-panel__label {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0 0 var(--space-3);
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  color: #16202b;
+}
+.qr-panel__label-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: #16202b;
+  color: #ffffff;
+}
+.qr-panel__brand { font-family: var(--font-display); font-weight: 700; font-size: var(--text-lg); letter-spacing: 0.16em; }
+.qr-panel__brand-note { font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: #c9d1da; }
+.qr-panel__code { display: grid; place-items: center; min-height: 12rem; padding: var(--space-3); }
+.qr-panel__code img { width: 100%; max-width: 220px; height: auto; image-rendering: pixelated; }
+.qr-panel__label-id { display: grid; gap: 2px; padding: 0 var(--space-3); font-family: var(--font-body); }
+.qr-panel__label-id strong { font-family: var(--font-display); font-size: var(--text-md); overflow-wrap: anywhere; }
+.qr-panel__label-id span { font-family: var(--font-mono); font-size: var(--text-xs); color: #4b5866; overflow-wrap: anywhere; }
+.qr-panel__instruction { margin-top: var(--space-2); color: #16202b !important; font-family: var(--font-body) !important; font-weight: 600; font-size: var(--text-sm) !important; }
+
+.qr-panel__actions { display: grid; gap: var(--space-3); align-content: start; }
+.qr-panel__url { font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.qr-panel__rotate { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+.qr-panel__rotate p { display: flex; align-items: flex-start; gap: var(--space-2); }
+.qr-panel__rotate svg { flex: 0 0 auto; margin-top: 0.15rem; }
+
+/* ---------- Camera scanner ---------- */
+.qr-scanner { display: grid; gap: var(--space-3); }
+.qr-scanner__stage {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: #111312;
+}
+.qr-scanner__video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.qr-scanner__frame { position: absolute; inset: 12%; }
+.qr-scanner__frame span { position: absolute; width: 2rem; height: 2rem; border: 3px solid #ffffff; }
+.qr-scanner__frame span:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: var(--radius-md) 0 0 0; }
+.qr-scanner__frame span:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 var(--radius-md) 0 0; }
+.qr-scanner__frame span:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 var(--radius-md); }
+.qr-scanner__frame span:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 var(--radius-md) 0; }
+
+.qr-scanner__status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: rgb(17 19 18 / 0.82);
+  color: #ffffff;
+  text-align: center;
+}
+.qr-scanner__status p { max-width: 26rem; font-size: var(--text-sm); }
+.qr-scanner__hint { display: grid; gap: var(--space-2); }
+.qr-scanner__hint p { color: var(--color-text-muted); font-size: var(--text-sm); }
+
+.qr-scan__resolving { display: grid; justify-items: center; gap: var(--space-3); padding: var(--space-6) var(--space-4); text-align: center; }
+
+/* ---------- Diagnostic score bars ---------- */
+.qr-health { display: grid; gap: var(--space-3); }
+@media (min-width: 640px) {
+  .qr-health { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; }
+}
+.qr-health__fault { display: block; margin-top: var(--space-1); font-family: var(--font-display); font-size: var(--text-2xl); line-height: 1.1; text-transform: capitalize; }
+
+.qr-scores { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.qr-scores li { display: grid; grid-template-columns: minmax(5rem, 9rem) minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); font-size: var(--text-sm); }
+.qr-scores > li > span:first-child { overflow: hidden; text-overflow: ellipsis; text-transform: capitalize; }
+.qr-scores__track { height: 0.4rem; overflow: hidden; border-radius: 999px; background: var(--color-border); }
+.qr-scores__track > span { display: block; height: 100%; background: var(--color-accent); }
+.qr-scores__value { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-muted); }
