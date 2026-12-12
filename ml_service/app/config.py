@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     rag_min_relevance_score: float = Field(default=0.15, ge=0, le=1)
     llm_provider: str = "ollama"
     llm_model: str | None = None
-    llm_timeout_seconds: float = Field(default=45.0, gt=0, le=180)
+    llm_timeout_seconds: float = Field(default=240.0, gt=0, le=300)
     openai_api_key: SecretStr | None = None
     openai_base_url: str = "https://api.openai.com/v1"
     gemini_api_key: SecretStr | None = None

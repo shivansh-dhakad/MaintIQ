@@ -283,23 +283,28 @@ class InvestigationEngine:
             "provider": self.settings.llm_provider,
             "model": getattr(self.provider, "model", self.settings.llm_model),
         }
-        if self.cache is None:
-            intent = self.provider.generate_structured(
-                system_prompt, user_prompt, IntentClassification
-            )
-        else:
-            cached_intent = self.cache.get_or_compute(
-                "llm_response",
-                str(request.organization_id),
-                str(request.user_id),
-                cache_key,
-                120,
-                lambda: self.provider.generate_structured(
+        try:
+            if self.cache is None:
+                intent = self.provider.generate_structured(
                     system_prompt, user_prompt, IntentClassification
-                ).model_dump(mode="json"),
-                avoided_provider_call=True,
-            )
-            intent = IntentClassification.model_validate(cached_intent)
+                )
+            else:
+                cached_intent = self.cache.get_or_compute(
+                    "llm_response",
+                    str(request.organization_id),
+                    str(request.user_id),
+                    cache_key,
+                    120,
+                    lambda: self.provider.generate_structured(
+                        system_prompt, user_prompt, IntentClassification
+                    ).model_dump(mode="json"),
+                    avoided_provider_call=True,
+                )
+                intent = IntentClassification.model_validate(cached_intent)
+        except (ProviderError, ValidationError):
+            # Classification is optional. A slow or malformed reply must not fail the
+            # whole investigation, so fall back to the general intent.
+            intent = IntentClassification(intent="general")
         return {"intent": intent}
 
     @staticmethod
@@ -362,12 +367,20 @@ class InvestigationEngine:
 
     def _generate_answer(self, state: InvestigationState) -> dict[str, object]:
         request = state["request"]
-        evidence = [item.model_dump(mode="json", by_alias=True) for item in state["evidence"]]
+        # Cap the prompt size: local models are slow, and long chunks add latency without
+        # improving the answer. The full evidence is still returned in the result.
+        evidence = [
+            item.model_dump(mode="json", by_alias=True, exclude={"content"})
+            | {"content": item.content[:4000]}
+            for item in state["evidence"]
+        ]
         answer = self.provider.generate_structured(
             _SYSTEM_PROMPT
             + "\nPrepare a concise investigation. Every technical claim, fault prediction, "
             "hypothesis, and suggested inspection must reference one or more supplied evidence IDs. "
-            "Include both supporting and contradicting evidence when present; never make up procedures.",
+            "Include both supporting and contradicting evidence when present; never make up procedures. "
+            "Keep it short: summary under 80 words, at most 3 supporting findings, 2 hypotheses, "
+            "2 suggested inspections and 2 limitations. Do not repeat evidence text.",
             json.dumps(
                 {
                     "query": request.query,

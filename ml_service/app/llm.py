@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Protocol, TypeVar
 
 import httpx
@@ -46,14 +47,27 @@ class HttpStructuredProvider:
             raise ProviderError("The configured LLM provider request failed") from exc
         if not isinstance(result, dict):
             raise ProviderError("The configured LLM provider returned an invalid response")
+        if not isinstance(result, dict):
+            raise ProviderError("The configured LLM provider returned an invalid response")
         return result
 
     @staticmethod
     def _parse(content: object, response_model: type[T]) -> T:
         if not isinstance(content, str):
             raise ProviderError("The configured LLM provider returned no structured content")
+        text = content.strip()
+        # Some models wrap JSON in markdown fences or reasoning tags. Strip them.
+        text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE)
+        if text.startswith("```"):
+            text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.IGNORECASE)
+            text = re.sub(r"\s*```$", "", text)
+        # Keep only the outermost JSON object when extra prose surrounds it.
+        start = text.find("{")
+        end = text.rfind("}")
+        if start != -1 and end != -1 and end > start:
+            text = text[start : end + 1]
         try:
-            return response_model.model_validate_json(content)
+            return response_model.model_validate_json(text)
         except ValidationError as exc:
             raise ProviderError("The configured LLM provider returned invalid structured output") from exc
 
@@ -165,7 +179,14 @@ class OllamaProvider(HttpStructuredProvider):
                 ],
                 "format": "json",
                 "stream": False,
-                "options": {"temperature": 0},
+                # Thinking models such as qwen3 spend most of the timeout on reasoning tokens.
+                # The answer must be JSON only, so disable thinking for a fast, bounded call.
+                "think": False,
+                # Keep the model in memory between the intent and answer calls.
+                "keep_alive": "30m",
+                # Safety cap on output tokens. If the cap cuts the JSON short, parsing fails,
+                # so the prompt asks for a short answer and this stays above the needed size.
+                "options": {"temperature": 0, "num_predict": 900},
             },
         )
         message = result.get("message")
